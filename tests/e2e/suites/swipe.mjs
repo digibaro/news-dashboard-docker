@@ -133,7 +133,7 @@ const state = p => p.evaluate(() => {
   // move a panel to the other page in the settings
   await p.click('#open-settings');
   await p.waitForTimeout(300);
-  const sel = '#panel-order select[aria-label="Pagina op de telefoon voor Economie in cijfers"]';
+  const sel = '#panel-order select[aria-label="Dagelijks of Achtergrond voor Economie in cijfers"]';
   ok(await p.$eval(sel, e => e.value) === 'b' && await p.$eval(sel, e => getComputedStyle(e).display !== 'none'), 'settings: Economie in cijfers is on Achtergrond');
   await p.selectOption(sel, 'a'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   await p.click('#mv-panels'); await p.waitForTimeout(300);

@@ -41,7 +41,7 @@ for (const [w, scheme, mobile] of [[1440, 'light', false], [1440, 'dark', false]
   const n = await p.$$eval('#pb-list button', l => l.length), order = await p.$$eval('#side .panel', l => l.length);
   ok(n === order && n > 20, `${tag}: all ${n} shown panels in the list`);
   const abc = await p.$$eval('#pb-list button', l => l.map(x => x.textContent));
-  ok(abc.every((x, i) => !i || abc[i - 1].localeCompare(x, 'nl', { sensitivity: 'base' }) <= 0) && abc[0] === 'Aardbevingen en natuurrampen' && abc.at(-1) === 'Weer', `${tag}: sorted A to Z (${abc[0]} … ${abc.at(-1)})`);
+  ok(abc.every((x, i) => !i || abc[i - 1].localeCompare(x, 'nl', { sensitivity: 'base' }) <= 0) && abc[0] === 'Aardbevingen en natuurrampen' && abc.at(-1) === 'Zeldzame waarnemingen', `${tag}: sorted A to Z (${abc[0]} … ${abc.at(-1)})`);
   if (w === 1440 && scheme === 'light') { await p.screenshot({ path: `${OUT}/panelbar-open.png`, clip: { x: 860, y: 0, width: 580, height: 700 } }); }
   await axe(p, '#pbar', `${tag} bar with open list`);
   await p.keyboard.type('ener');

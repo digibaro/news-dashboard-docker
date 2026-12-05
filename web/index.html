@@ -391,6 +391,15 @@ kbd.k { display: inline-block; min-width: 1.7em; padding: 1px 6px; border: 1px s
 .pb-list button:hover, .pb-list button:focus-visible { background: var(--surface-2); }
 .pb-none { padding: 6px 8px; color: var(--text-3); font-size: 13px; }
 .side > .pbar + .panel { border-top: 0; }
+/* two panel columns on a wide screen (Instellingen → Panelen): news 44%, Dagelijks 28%, Achtergrond 28% */
+.pcol { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.pcol > .panel:first-child { border-top: 0; padding-top: 4px; }
+@media (min-width: 1600px) {
+  html[data-pcols="2"] :is(.top-in, .chips, .layout, .foot, .amber) { max-width: 2400px; }
+  html[data-pcols="2"] .alertbar-in { max-width: 2368px; }
+  html[data-pcols="2"] .layout { grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); }
+  html[data-pcols="2"] .side { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+}
 .panel { scroll-margin-top: 52px; } /* on top of the page's scroll-padding for the header: room for the bar */
 .pname { flex: none; }
 .psum { display: none; flex: 1; min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 400; color: var(--text-2); }
@@ -932,6 +941,7 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 .porder .ppage { height: 30px; max-width: 118px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; }
 .ppage { display: none; }
 @media (max-width: 699px) { .porder .ppage { display: inline-block; } } /* the pages only exist on a phone */
+.porder.pcols .ppage { display: inline-block; } /* ... and as columns on a wide screen */
 .porder .icon-btn:disabled { opacity: .35; cursor: default; }
 textarea.json {
   width: 100%; min-height: 150px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
@@ -1219,6 +1229,10 @@ textarea.json {
     <button class="icon-btn" type="button" data-close aria-label="Sluiten"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="dlg-body changes" id="changes-nl">
+    <h3>Versie 1.41.0</h3>
+    <ul>
+      <li>Nieuw onder Instellingen → Panelen: twee panelkolommen op een breed scherm. Vanaf 1600 pixels breed staat het nieuws links, met daarnaast Dagelijks en Achtergrond als twee kolommen. Per paneel kies je in welke kolom het staat.</li>
+    </ul>
     <h3>Versie 1.40.0</h3>
     <ul>
       <li>Nieuw paneel Zeldzame waarnemingen: de zeldzame en zeer zeldzame vogels, zoogdieren, reptielen en amfibieën die vandaag en gisteren in Nederland zijn gezien, van waarneming.nl. Met het aantal waarnemingen, de plaats en de notitie van de waarnemer. Kies de soortgroepen en of je alleen zeer zeldzame soorten wilt zien.</li>
@@ -1527,6 +1541,10 @@ textarea.json {
     </ul>
   </div>
   <div class="dlg-body changes" id="changes-en" hidden translate="no">
+    <h3>Version 1.41.0</h3>
+    <ul>
+      <li>New under Settings → Panels: two panel columns on a wide screen. From 1600 pixels wide the news is on the left, with Daily and Background as two columns next to it. Choose the column per panel.</li>
+    </ul>
     <h3>Version 1.40.0</h3>
     <ul>
       <li>New panel Rare sightings: the rare and very rare birds, mammals, reptiles and amphibians seen in the Netherlands today and yesterday, from waarneming.nl. With the number of observations, the place and the observer's note. Choose the species groups and whether you only want very rare species.</li>
@@ -2050,7 +2068,8 @@ textarea.json {
     </section>
     <section aria-labelledby="set-panels-h">
       <h3 id="set-panels-h">Panelen</h3>
-      <p class="hint">Kies welke panelen je ziet en in welke volgorde. Op de telefoon staan de panelen op twee veegpagina’s: kies per paneel Dagelijks of Achtergrond.</p>
+      <p class="hint">Kies welke panelen je ziet en in welke volgorde. Op de telefoon staan de panelen op twee veegpagina’s, en met twee panelkolommen op een breed scherm in twee kolommen: kies per paneel Dagelijks of Achtergrond.</p>
+      <label class="opt"><span>Twee panelkolommen op een breed scherm<small>Vanaf 1600 pixels breed: het nieuws links, dan Dagelijks en Achtergrond naast elkaar.</small></span><input type="checkbox" class="switch" role="switch" id="opt-pcols"></label>
       <ol class="porder" id="panel-order"></ol>
     </section>
     <section aria-labelledby="set-prefs-h">
@@ -2120,7 +2139,7 @@ const MIN = 60e3;
 const DEFAULTS = {
   v: 2, theme: 'auto', sources: null, known: [], pageSize: 60, summaries: true,
   density: 'compact', category: 'all', weather: null, threatTab: 'ips', advTab: 'adv', advFilter: 'all',
-  lang: 'nl', mode: 'normal', air: null, alarmCity: null, alarmCityName: null, onboarded: false, group: true, hideRead: false, images: false, trending: true, pushTopics: null, waste: null, sports: null, sportsSeen: null, solar: null, saver: 'auto', hazardTab: 'nl', watch: [], mute: [], alarmWatch: [], alarmSound: true, bridges: [], bridgeTab: 'fav', energyTab: 'prices', adsbView: 'emergency', run: null, runRadius: 25, runDist: 'all', sightGroups: [1, 2, 3], sightRare: 'all',
+  lang: 'nl', mode: 'normal', air: null, alarmCity: null, alarmCityName: null, onboarded: false, group: true, hideRead: false, images: false, trending: true, pushTopics: null, waste: null, sports: null, sportsSeen: null, solar: null, saver: 'auto', hazardTab: 'nl', watch: [], mute: [], alarmWatch: [], alarmSound: true, bridges: [], bridgeTab: 'fav', energyTab: 'prices', adsbView: 'emergency', run: null, runRadius: 25, runDist: 'all', sightGroups: [1, 2, 3], sightRare: 'all', panelCols: 1,
   panels: { order: PANEL_IDS.slice(), collapsed: {}, hidden: {}, page: {} },
 };
 
@@ -2365,8 +2384,10 @@ const EN = {
   'Taal': 'Language', 'Volglijst en filters': 'Watchlist and filters',
   'Woorden of productnamen, gescheiden door komma\'s. Berichten en security-adviezen die een woord van je volglijst noemen, worden gemarkeerd; adviezen komen bovenaan. Berichten met een woord uit "Verbergen" zie je niet meer.': 'Words or product names, separated by commas. Articles and security advisories that mention a watchlist word are highlighted; advisories move to the top. Articles with a word from "Hide" are no longer shown.',
   'Volgen': 'Follow', 'Verbergen': 'Hide', 'bijv. WordPress, Fortinet, Utrecht': 'e.g. WordPress, Fortinet, Utrecht', 'bijv. songfestival, royalty': 'e.g. eurovision, royalty',
-  'Panelen': 'Panels', 'Kies welke panelen je ziet en in welke volgorde. Op de telefoon staan de panelen op twee veegpagina’s: kies per paneel Dagelijks of Achtergrond.': 'Choose which panels you see and in which order. On a phone the panels are on two swipe pages: choose Daily or Background per panel.',
-  'Dagelijks': 'Daily', 'Achtergrond': 'Background', 'Pagina op de telefoon voor {name}': 'Page on the phone for {name}', 'Pagina op de telefoon': 'Page on the phone',
+  'Panelen': 'Panels', 'Kies welke panelen je ziet en in welke volgorde. Op de telefoon staan de panelen op twee veegpagina’s, en met twee panelkolommen op een breed scherm in twee kolommen: kies per paneel Dagelijks of Achtergrond.': 'Choose which panels you see and in which order. On a phone the panels are on two swipe pages, and with two panel columns on a wide screen in two columns: choose Daily or Background per panel.',
+  'Twee panelkolommen op een breed scherm': 'Two panel columns on a wide screen',
+  'Vanaf 1600 pixels breed: het nieuws links, dan Dagelijks en Achtergrond naast elkaar.': 'From 1600 pixels wide: the news on the left, then Daily and Background side by side.',
+  'Dagelijks': 'Daily', 'Achtergrond': 'Background', 'Dagelijks of Achtergrond voor {name}': 'Daily or Background for {name}', 'Pagina op de telefoon, kolom op een breed scherm': 'Page on the phone, column on a wide screen',
   'Geen panelen op deze pagina. Kies onder Instellingen → Panelen welke panelen hier staan.': 'No panels on this page. Choose under Settings → Panels which panels go here.',
   'Voorkeuren overzetten': 'Transfer preferences', 'Kopieer deze tekst naar een ander apparaat en plak hem daar terug om je instellingen over te nemen.': 'Copy this text to another device and paste it back there to take your settings along.',
   'Kopiëren': 'Copy', 'Importeren': 'Import', 'Standaardinstellingen': 'Default settings', 'Voorkeuren geïmporteerd.': 'Preferences imported.',
@@ -3527,6 +3548,7 @@ function sanitize(p) {
   if (Object.hasOwn(RUN_DISTS, p.runDist)) d.runDist = p.runDist;
   if (Array.isArray(p.sightGroups)) { const g = [1, 2, 3].filter(n => p.sightGroups.includes(n)); if (g.length) d.sightGroups = g; }
   if (['all', 'very'].includes(p.sightRare)) d.sightRare = p.sightRare;
+  if (p.panelCols === 2) d.panelCols = 2;
   if (Array.isArray(p.alarmWatch)) d.alarmWatch = p.alarmWatch.filter(r => r && typeof r === 'object' && /^[a-z0-9][a-z0-9-]{1,48}$/.test(r.city) && typeof r.street === 'string' && r.street.trim().length >= 3)
     .slice(0, 10).map(r => ({ city: r.city, cityName: typeof r.cityName === 'string' ? r.cityName.slice(0, 60) : null, street: r.street.trim().slice(0, 60), spoed: r.spoed === true }));
   if (p.waste && typeof p.waste === 'object') {
@@ -4067,11 +4089,17 @@ function updatePageEmpty() {
   el.hidden = shownPanels().some(id => pageOf(id) === pg);
   el.textContent = t('Geen panelen op deze pagina. Kies onder Instellingen → Panelen welke panelen hier staan.');
 }
+// Two panel columns (Dagelijks, Achtergrond) when the visitor asked for them, the screen is wide and both have panels.
+const WIDE_COLS = matchMedia('(min-width: 1600px)');
 function buildPanels() {
   const side = $('#side');
   const order = shownPanels();
   side.hidden = !order.length;
-  side.replaceChildren(panelBar(), h('p', { class: 'pnote pg-empty', id: 'pg-empty', hidden: true }), ...order.map(panelEl));
+  const a = order.filter(id => pageOf(id) === 'a'), b = order.filter(id => pageOf(id) === 'b');
+  const two = prefs.panelCols === 2 && WIDE_COLS.matches && a.length > 0 && b.length > 0;
+  if (two) document.documentElement.dataset.pcols = '2'; else delete document.documentElement.dataset.pcols;
+  side.replaceChildren(panelBar(), h('p', { class: 'pnote pg-empty', id: 'pg-empty', hidden: true }),
+    ...(two ? [h('div', { class: 'pcol', id: 'pcol-a' }, a.map(panelEl)), h('div', { class: 'pcol', id: 'pcol-b' }, b.map(panelEl))] : order.map(panelEl)));
   updatePageEmpty();
   for (const id of order) renderPanel(id);
   updateAllBtn();
@@ -7878,6 +7906,7 @@ function openSettings(target) {
   $('#page-size').value = String(prefs.pageSize);
   $('#show-sum').checked = prefs.summaries;
   $('#opt-group').checked = prefs.group;
+  $('#opt-pcols').checked = prefs.panelCols === 2;
   $('#opt-hideread').checked = prefs.hideRead;
   $('#opt-trending').checked = prefs.trending;
   $('#opt-trending').closest('label').hidden = !catalog.trending;
@@ -8005,12 +8034,13 @@ function filterSources() {
 function buildPanelOrder() {
   const ol = $('#panel-order');
   const order = prefs.panels.order;
+  ol.classList.toggle('pcols', prefs.panelCols === 2);
   ol.replaceChildren(...order.map((id, i) => h('li', null,
     h('label', null,
       h('input', { type: 'checkbox', class: 'switch', role: 'switch', checked: !prefs.panels.hidden[id],
         onchange: e => { if (e.target.checked) delete prefs.panels.hidden[id]; else prefs.panels.hidden[id] = true; savePrefs(); buildPanels(); } }),
       h('span', { text: PANELS[id] })),
-    h('select', { class: 'ppage', 'aria-label': t('Pagina op de telefoon voor {name}', { name: t(PANELS[id]) }), title: t('Pagina op de telefoon'),
+    h('select', { class: 'ppage', 'aria-label': t('Dagelijks of Achtergrond voor {name}', { name: t(PANELS[id]) }), title: t('Pagina op de telefoon, kolom op een breed scherm'),
       onchange: e => { prefs.panels.page[id] = e.target.value; savePrefs(); buildPanels(); } },
       [['a', 'Dagelijks'], ['b', 'Achtergrond']].map(([v, l]) => h('option', { value: v, selected: pageOf(id) === v, text: t(l) }))),
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('{name} omhoog', { name: t(PANELS[id]) }), disabled: i === 0, 'data-mv': `${id}:-1`, onclick: () => movePanel(id, -1) }, icon('up')),
@@ -8201,6 +8231,8 @@ function wire() {
     renderStream();
   });
   $('#opt-group').addEventListener('change', e => { prefs.group = e.target.checked; savePrefs(); sourcesDirty = true; });
+  $('#opt-pcols').addEventListener('change', e => { prefs.panelCols = e.target.checked ? 2 : 1; savePrefs(); buildPanels(); buildPanelOrder(); kioskFit(); });
+  WIDE_COLS.addEventListener('change', () => { if (prefs.panelCols === 2) { buildPanels(); kioskFit(); } });
   $('#opt-hideread').addEventListener('change', e => { prefs.hideRead = e.target.checked; savePrefs(); renderStream(); });
   $('#opt-trending').addEventListener('change', e => { prefs.trending = e.target.checked; savePrefs(); renderTrending(); });
   $('#opml-export').addEventListener('click', exportOPML);

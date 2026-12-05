@@ -67,6 +67,7 @@ A fast, privacy-friendly **single-page news dashboard in Dutch, with an English 
 - **Freshness:** every panel shows how old its data is.
 - **Thumbnails:** optional, via the built-in image proxy.
 - **Installable and offline-capable** (PWA). On a phone, swipe between the overview, the news and two panel pages (Dagelijks and Achtergrond, your choice per panel), and pull down to refresh. A share button on every article.
+- **Two panel columns on a wide screen** (optional, *Instellingen → Panelen*): from 1600 px wide the news takes 44% on the left and the panels two columns of 28% each, Dagelijks and Achtergrond, following each panel's Dagelijks/Achtergrond choice. The page then grows up to 2400 px. Narrower screens, tablets and phones keep one panel column.
 - **Finding a panel:** a bar above the panels stays in view while you scroll. **Ga naar paneel** lists your panels from A to Z and jumps to the one you pick (or press `g`, type a few letters and Enter); **Alles inklappen** turns every panel into one line with a short summary (temperature, electricity price, disruptions…), so all panels fit on about one screen. On a tablet, **Panelen ↓** next to the news jumps down to them.
 - **Keyboard shortcuts:** press `?` in the app.
 - **Overview and kiosk mode:** "Vandaag in het kort" puts the essentials of today on one screen; kiosk mode is for a wall display (see below).
@@ -853,6 +854,10 @@ Feeds that were tried and are currently broken are listed in `config.yaml` with 
 ---
 
 ## Changelog
+
+### 1.41.0
+- **Two panel columns on a wide screen:** a new switch under *Instellingen → Panelen* (off by default, remembered per browser, preference `panelCols`). From 1600 px wide the page shows three columns: news 44%, Dagelijks 28% and Achtergrond 28%, and grows from 1440 up to 2400 px. The columns follow each panel's Dagelijks/Achtergrond choice, which is now also shown on desktop while the switch is on; each column keeps the panel order. Below 1600 px, or when all panels are on one page, there is one panel column as before. Works in kiosk mode too.
+- Tests: the A-to-Z check of *Ga naar paneel* expects *Zeldzame waarnemingen* as the last panel (GitHub E2E failed on it after 1.40.0).
 
 ### 1.40.0
 - **New panel Zeldzame waarnemingen** (Weer & natuur, after Vanavond aan de hemel): the rare and very rare species seen in the Netherlands today and yesterday, from waarneming.nl's recent-rarities feeds for vogels, zoogdieren and reptielen en amfibieën. Each species shows its Latin name, the number of observations, the place or provinces and the observer's note (shortened); *zeer zeldzaam* is tagged. Choose the groups and *alleen zeer zeldzaam*; both choices are remembered per browser. The panel shows the first 8, with a button for the rest. The server reads the three feeds every hour (`sightings.interval`, min. 15m). New config section `sightings` and `refresh.sightings`.
