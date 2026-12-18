@@ -41,7 +41,7 @@ for (const [w, scheme] of [[1440, 'light'], [1440, 'dark'], [360, 'light']]) {
   ok(t.irows.length === 3 && t.irows.every(r => /^(geen|laag|matig|hoog)\/(geen|laag|matig|hoog)$/.test(r)) && /wijzigen/.test(t.iextra), `ticks/mosquitoes: ${t.irows.join(', ')} [${t.iextra}]`);
   ok(/^🌆Donker vanaf \d\d:\d\d \(zon onder \d\d:\d\d\) tot \d\d:\d\d$/.test(t.sky[0]) && t.sky.some(x => /^🌙Maan: /.test(x)) && t.sky.some(x => /^🌌Noorderlicht: /.test(x)) &&
     t.sky.filter(x => /^🪐/.test(x)).length === Math.max(1, sky.planets.length) && !/standaardlocatie/.test(t.skyFoot), `sky: ${t.sky.length} rows, ${sky.planets.length} planets [${t.skyFoot.slice(0, 40)}]`);
-  ok(t.sp.join('|') === 'Formule 1|Mountainbike|Atletiek' && /Volgende: .*Laatste: .*Stand: 1\./.test(t.f1), `sports: ${t.sp.join(', ')}`);
+  ok(t.sp.join('|') === 'Formule 1|Mountainbike|Atletiek' && /(Volgende: |Het seizoen \d{4} is voorbij\.).*Laatste: .*Stand: 1\./.test(t.f1), `sports: ${t.sp.join(', ')}`);
   ok(/^⚡ Onweer komende 24 uur: (geen|kleine|matige|grote) kans/.test(t.thunder), `thunder: ${t.thunder}`);
   ok(t.accent === (scheme === 'dark' ? t.accent : '#007da7') && t.accent !== '#0b5cad' && t.accent !== '#6cb4ff', `accent from config.yaml: ${t.accent}`);
   ok(t.sw <= w && errs.length === 0, `${w}: no horizontal scroll, no page errors ${errs.join('|')}`);

@@ -52,7 +52,9 @@ for (const [w, scheme] of [[1440, 'light'], [1440, 'dark'], [360, 'light']]) {
   ok(t.idxN === mk.indices.length && t.idx[0].startsWith('AEX'), `indices: ${t.idxN}`);
   ok(t.cols.length === 2 && t.cols[0].h === 'Stijgers (AEX)' && t.cols[1].h === 'Dalers (AEX)', 'top 3 columns');
   ok(t.cols[0].n.join() === mk.stocks.slice(0, 3).map(s => s.name).join() && t.cols[1].n.join() === mk.stocks.slice(-3).reverse().map(s => s.name).join(), `risers ${t.cols[0].n} / fallers ${t.cols[1].n}`);
-  ok(t.cols[1].cls.every(c => /down|flat/.test(c)) && t.cols[0].cls.every(c => /up|flat/.test(c)), 'risers green, fallers red');
+  // the colour follows each stock's own change: on a day when fewer than 3 AEX stocks fell, Dalers also shows (green) risers
+  const tone = (st, c) => c === 'chg ' + (st.change_pct > 0 ? 'up' : st.change_pct < 0 ? 'down' : 'flat') || (Math.abs(st.change_pct) < 0.05 && c === 'chg flat');
+  ok(t.cols[0].cls.every((c, k) => tone(mk.stocks[k], c)) && t.cols[1].cls.every((c, k) => tone(mk.stocks.at(-1 - k), c)), 'risers green, fallers red (by their own change)');
   ok(/vertraging/.test(t.mkFoot) && /AEX/.test(t.mkFoot) && /Yahoo Finance/.test(t.mkFoot) && /persoonlijk gebruik/.test(t.mkFoot), `markets footer: ${t.mkFoot}`);
   ok(t.sw <= w && errs.length === 0, `${w}: no horizontal scroll, no page errors ${errs.join('|')}`);
   const r = await new AxeBuilder({ page: p }).include(['#panel-economy', '#panel-markets']).analyze();

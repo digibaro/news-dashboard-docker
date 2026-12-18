@@ -855,6 +855,10 @@ Feeds that were tried and are currently broken are listed in `config.yaml` with 
 
 ## Changelog
 
+### 1.41.1
+- **Security:** built with Go 1.27.5, which fixes six standard-library vulnerabilities found by govulncheck in 1.41.0 (GO-2026-7037, -7038, -7039, -7049, -7051, -7052; CPU or memory exhaustion in net/http, mime/multipart and encoding/json, and HTTP/2 connection reuse through an HTTPS proxy). `go.mod` now requires Go 1.27.5, so a build with an older Go fails instead of shipping the old standard library.
+- Tests: the e2e checks accept the F1 off-season ("Het seizoen … is voorbij") and colour the AEX top-3 by each stock's own change (on a day with fewer than three fallers, *Dalers* also shows risers).
+
 ### 1.41.0
 - **Two panel columns on a wide screen:** a new switch under *Instellingen → Panelen* (off by default, remembered per browser, preference `panelCols`). From 1600 px wide the page shows three columns: news 44%, Dagelijks 28% and Achtergrond 28%, and grows from 1440 up to 2400 px. The columns follow each panel's Dagelijks/Achtergrond choice, which is now also shown on desktop while the switch is on; each column keeps the panel order. Below 1600 px, or when all panels are on one page, there is one panel column as before. Works in kiosk mode too.
 - Tests: the A-to-Z check of *Ga naar paneel* expects *Zeldzame waarnemingen* as the last panel (GitHub E2E failed on it after 1.40.0).
