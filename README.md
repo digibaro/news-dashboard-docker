@@ -176,7 +176,7 @@ Everything lives in `config.yaml`. The repository ships [`config.yaml.default`](
 |---|---|
 | `server` | `listen` address, `base_path` (e.g. `/nieuws/` for a subfolder), `trusted_proxies` (whose `X-Forwarded-For` is believed), `log_level`, `metrics` (Prometheus endpoint, default off) |
 | `fetch` | `user_agent` (**put your site and e-mail here**), default refresh `interval`, `timeout`, `max_concurrent` (max 2 per host is fixed) |
-| `cache` | `max_items_per_source`, `max_age`, `snapshot_path` (empty = no disk writes, see below), `icon_cache_path` (only the site icons; ~85 KB, written about weekly) |
+| `cache` | `max_items_per_source`, `max_age`, `snapshot_path` (empty = no disk writes, see below), `icon_cache_path` (only the site icons; ~85 KB, written about weekly); with either path the NDW road-name table is kept next to it (`ndw-vild-<version>.dbf`) |
 | `features` | `show_images` (keep feed images), `proxy_images` (serve them through `/api/img`, see below), `source_icons` (the news sites' own icons, default on), `icon_services` (fallback to DuckDuckGo's and Google's favicon services for sites that block the server, default on), `geolocation` (ip-api lookups), `allow_custom_feeds` (reserved, see below) |
 | `refresh` | how often an open browser tab asks the server for new data, per panel: `news`, `alerts`, `weather`, `today`, `air`, `pollen`, `traffic`, `trains`, `alarms`, `quakes`, `nlalert`, `energy`, `fuel`, `economy`, `markets`, `waste`, `trending`, `amber`, `insects`, `sky`, `sports`, `satellite`, `radiation`, `solar`, `world`, `politics`, `threats`, `advisories`, `breaches`, `ransomware`, `utilities`, `outages`, `ap`, `health`, `recalls`, `notices`, `running`, `sightings` (1m–24h, see below) |
 | `keys` | `abusech_auth_key` (optional; also ThreatFox), `ns_api_key` (Treinstoringen), `cloudflare_radar_token` (Dreigingsbeeld NL; or `CLOUDFLARE_RADAR_TOKEN`), `agsi_api_key` (Gasvoorraad; or `AGSI_API_KEY`) |
@@ -676,6 +676,7 @@ A URL sets the mode for that visit only, without changing the saved choice: `htt
   - Checked with `docker diff`: the running container's filesystem stays unchanged.
 - **Optional warm-start snapshot:** set `cache.snapshot_path` (e.g. `/var/lib/nieuwsdashboard/cache.json.gz` and uncomment `StateDirectory=` in the unit). The server then writes one gzip JSON file at most every 30 minutes and on shutdown, and loads it at startup. Next to it, `<snapshot>.push.json` keeps the push subscriptions and `<snapshot>.icons.json` the site icons. These are the only code paths that write to disk.
 - **Icons only:** to have the site icons right after a restart without writing the news to disk, set only `cache.icon_cache_path` (e.g. `/var/lib/nieuwsdashboard/icons.json`): one ~85 KB file, written only when the icons change (about weekly), against ~0.5 MB every 30 minutes for the news snapshot.
+- **NDW road names:** with either path set, the Verkeer panel's road-name table (NDW's VILD location table) is kept next to the icons as `ndw-vild-<version>.dbf`, written only when NDW publishes a new version; older versions are removed. After a restart the table is read from disk instead of from NDW.
 - **With Docker:** uncomment `NDB_ICON_CACHE_PATH` and/or `NDB_SNAPSHOT_PATH` and the `./data` volume in `docker-compose.yml`, after `mkdir -p data && sudo chown 65532:65532 data` (the container runs as uid 65532). If a folder is not writable, the log says so at startup.
 - **No cookies, no trackers, no external fonts or scripts.**
   - The Content-Security-Policy only allows the page's own origin, plus `https:` images when `show_images` is on, and the ADSB panel's map (`adsb.url`, ADS-B Exchange) as the only frame. That map is loaded only while the panel is open; hide the panel or set `adsb.enabled: false` to keep the browser from contacting ADS-B Exchange.
@@ -854,6 +855,14 @@ Feeds that were tried and are currently broken are listed in `config.yaml` with 
 ---
 
 ## Changelog
+
+### 1.41.2
+- **Verkeer: road names despite NDW's rate limit.** NDW answered the reads of its road-name table (VILD) with HTTP 429, and every traffic run (2 min) tried again, so the panel counted the jams but listed none. Now:
+  - after a failed load the server waits 1 hour, doubling up to a day, or longer when NDW's `Retry-After` asks for it; a successful load resets this;
+  - the range requests of one load are 2 s apart;
+  - the table is kept on disk next to the icon cache (`ndw-vild-<version>.dbf`, with `cache.icon_cache_path` or `cache.snapshot_path`), so a restart reads it from there instead of from NDW;
+  - while no table is available at all, the jams and accidents are still listed (without a place), with a note that the road names are temporarily unavailable.
+- Tests: the newpanels e2e check accepts jams without a road while the note about missing road names is shown (GitHub E2E failed on it after 1.41.0 and 1.41.1).
 
 ### 1.41.1
 - **Security:** built with Go 1.27.5, which fixes six standard-library vulnerabilities found by govulncheck in 1.41.0 (GO-2026-7037, -7038, -7039, -7049, -7051, -7052; CPU or memory exhaustion in net/http, mime/multipart and encoding/json, and HTTP/2 connection reuse through an HTTPS proxy). `go.mod` now requires Go 1.27.5, so a build with an older Go fails instead of shipping the old standard library.

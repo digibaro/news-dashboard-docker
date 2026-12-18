@@ -1229,6 +1229,10 @@ textarea.json {
     <button class="icon-btn" type="button" data-close aria-label="Sluiten"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="dlg-body changes" id="changes-nl">
+    <h3>Versie 1.41.2</h3>
+    <ul>
+      <li>Verkeer: de wegnamen komen terug. NDW weigerde de wegnamentabel steeds vaker omdat de server te vaak opnieuw probeerde; nu wacht hij langer na een weigering en bewaart hij de tabel op schijf. Zijn de wegnamen er even niet, dan staan de files toch in de lijst, zonder plaats.</li>
+    </ul>
     <h3>Versie 1.41.1</h3>
     <ul>
       <li>Beveiligingsupdate: gebouwd met Go 1.27.5, met zes oplossingen in de standaardbibliotheek van Go.</li>
@@ -1545,6 +1549,10 @@ textarea.json {
     </ul>
   </div>
   <div class="dlg-body changes" id="changes-en" hidden translate="no">
+    <h3>Version 1.41.2</h3>
+    <ul>
+      <li>Traffic: the road names are back. NDW kept refusing the road-name table because the server retried too often; it now waits longer after a refusal and keeps the table on disk. When the road names are briefly unavailable, the traffic jams are still listed, without a place.</li>
+    </ul>
     <h3>Version 1.41.1</h3>
     <ul>
       <li>Security update: built with Go 1.27.5, with six fixes in Go's standard library.</li>
@@ -2323,7 +2331,7 @@ const EN = {
   'Ongevallen': 'Accidents', 'Onbekende weg': 'Unknown road', 'Files, langste vertraging eerst': 'Traffic jams, longest delay first', 'Geen files op dit moment.': 'No traffic jams right now.',
   'Verkeersinformatie wordt voor het eerst opgehaald.': 'Traffic information is being fetched for the first time.',
   'Dit paneel staat uit in config.yaml (traffic.enabled).': 'This panel is disabled in config.yaml (traffic.enabled).', ', open data': ', open data',
-  ' · wegnamen niet beschikbaar': ' · road names unavailable', 'NDW (Rijkswaterstaat, provincies en gemeenten)': 'NDW (Rijkswaterstaat, provinces and municipalities)',
+  ' · wegnamen niet beschikbaar': ' · road names unavailable', 'De wegnamen zijn tijdelijk niet beschikbaar bij NDW; files en ongevallen staan hieronder zonder plaats.': 'Road names are temporarily unavailable from NDW; traffic jams and accidents are listed below without a place.', 'NDW (Rijkswaterstaat, provincies en gemeenten)': 'NDW (Rijkswaterstaat, provinces and municipalities)',
   // alarms
   'Brandweer': 'Fire brigade', 'Ambulance': 'Ambulance', 'Politie': 'Police', 'Lifeliner': 'Lifeliner', 'KNRM': 'KNRM', '· elders in Nederland': '· elsewhere in the Netherlands',
   'spoed': 'urgent', 'geen spoed': 'not urgent', 'gepland': 'planned', 'ernstig letsel': 'serious injury', 'incident met gevaarlijke stoffen': 'hazardous materials incident',
@@ -5104,6 +5112,7 @@ function renderTraffic(body) {
   if (d.total_delay_s) parts.push(t('samen {d} vertraging', { d: durationNL(d.total_delay_s) }));
   parts.push(t(d.accident_count === 1 ? '{n} ongeval' : '{n} ongevallen', { n: d.accident_count }), t(d.closures === 1 ? '{n} afsluiting' : '{n} afsluitingen', { n: d.closures }));
   const out = [h('p', { class: 'tsum', text: parts.join(' · ') })];
+  if (!d.location_table && (d.jams.length || d.accidents.length)) out.push(h('p', { class: 'pnote', text: t('De wegnamen zijn tijdelijk niet beschikbaar bij NDW; files en ongevallen staan hieronder zonder plaats.') }));
   if (!d.jams.length) out.push(h('p', { class: 'pnote', text: 'Geen files op dit moment.' }));
   else {
     out.push(h('ul', { class: 'jams', 'aria-label': 'Files, langste vertraging eerst' }, d.jams.slice(0, jamsShown).map(j => {

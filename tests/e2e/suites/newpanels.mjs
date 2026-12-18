@@ -25,6 +25,7 @@ for (const scheme of ['light', 'dark']) {
       tsum: q('#panel-traffic .tsum').textContent, jams: qa('#panel-traffic .pbody > ul.jams .jam').length,
       shields: qa('#panel-traffic .shield').map(x => x.className + ':' + x.textContent).slice(0, 4),
       unknown: qa('#panel-traffic .shield').some(x => x.textContent === '?'),
+      noNames: qa('#panel-traffic .pnote').some(x => /wegnamen zijn tijdelijk niet beschikbaar/.test(x.textContent)) && /wegnamen niet beschikbaar/.test(q('#panel-traffic .pbody > .pfoot:last-child')?.textContent || ''),
       outs: qa('#panel-outages .out:not(.inet) .row1').map(r => r.textContent),
       health: qa('#panel-health .plist a').map(a => a.textContent),
       fresh: ['traffic', 'outages', 'health'].map(id => q(`#p-${id}-fresh`).textContent),
@@ -35,7 +36,7 @@ for (const scheme of ['light', 'dark']) {
   ok(/Dreigingsniveau terrorisme: [1-5] van 5 · (minimaal|beperkt|aanzienlijk|substantieel|kritiek)/.test(t.nctv) && t.nctvHref.startsWith('https://www.nctv.nl/'), `${scheme}: NCTV badge "${t.nctv}"`);
   ok(t.knmi === '(hidden)' || /^KNMI: (waarschuwingen onbekend|code )/.test(t.knmi) || /^KNMI code/.test(t.knmi), `${scheme}: KNMI badge (hidden without warnings) "${t.knmi}"`);
   ok(t.order.join(',') === 'weather,satellite,today,waste,notices,air,pollen,recalls,sky,sightings,traffic,trains,adsb,alarms,nlalert,quakes,energy,fuel,economy,markets,sports,running,politics,threats,nlthreat,advisories,breaches,ransomware,utilities,outages,ap,health', `${scheme}: default order, Gezondheid below AP (${t.order.join(', ')})`);
-  ok(/\d+ files? · (.* · )?\d+ ongeval(len)? · \d+ afsluiting(en)?/.test(t.tsum) && t.jams === Math.min(8, Number(t.tsum.match(/^(\d+) file/)[1])) && !t.unknown, `${scheme}: traffic "${t.tsum}", ${t.jams} jams listed (max 8), no unknown roads`);
+  ok(/\d+ files? · (.* · )?\d+ ongeval(len)? · \d+ afsluiting(en)?/.test(t.tsum) && t.jams === Math.min(8, Number(t.tsum.match(/^(\d+) file/)[1])) && (!t.unknown || t.noNames), `${scheme}: traffic "${t.tsum}", ${t.jams} jams listed (max 8), ${t.noNames ? 'road names unavailable from NDW (1.41.2: listed without a place, with a note)' : 'no unknown roads'}`);
   ok(t.shields.every(s => /shield (a:A\d+|n:N\d+|x:)/.test(s)), `${scheme}: road shields ${t.shields.join(' ')}`);
   ok(t.outs.length === 7 && t.outs.every(r => /(werkt normaal|verstoring|storing|status onbekend)/.test(r)), `${scheme}: 7 providers with status`);
   ok(!t.health.some(x => /microplastic|ouderenzorg|bedrijfsartsen|energieverkenning/i.test(x)), `${scheme}: health shows only health alerts (${t.health.length})`);

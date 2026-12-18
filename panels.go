@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -2347,6 +2348,72 @@ type vildTable struct {
 	at      time.Time
 }
 
+// vildGap spaces the range requests of one table load: NDW answers 429 to a quick burst.
+var vildGap = 2 * time.Second
+
+// vildBackoff spaces out table loads after a failure: 1 h, doubling up to a day, or longer
+// when the server's Retry-After asks for it. Before 1.41.2 every traffic run (2 min) retried.
+type vildBackoff struct {
+	mu        sync.Mutex
+	next      time.Time
+	wait      time.Duration
+	diskTried string // the version already looked for on disk
+}
+
+func (b *vildBackoff) ready(now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return !now.Before(b.next)
+}
+
+func (b *vildBackoff) failed(now time.Time, err error) time.Duration {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.wait = min(max(2*b.wait, time.Hour), 24*time.Hour)
+	if ra, ok := errors.AsType[*retryAfterError](err); ok && ra.after > b.wait {
+		b.wait = min(ra.after, 24*time.Hour)
+	}
+	b.next = now.Add(b.wait)
+	return b.wait
+}
+
+func (b *vildBackoff) reset() {
+	b.mu.Lock()
+	b.next, b.wait = time.Time{}, 0
+	b.mu.Unlock()
+}
+
+// retryAfterError carries a server's Retry-After with an HTTP error.
+type retryAfterError struct {
+	err   error
+	after time.Duration
+}
+
+func (e *retryAfterError) Error() string { return e.err.Error() }
+func (e *retryAfterError) Unwrap() error { return e.err }
+
+func withRetryAfter(resp *FetchResp, err error, now time.Time) error {
+	if err == nil || resp == nil {
+		return err
+	}
+	if d := parseRetryAfter(resp.Header.Get("Retry-After"), now); d > 0 {
+		return &retryAfterError{err: err, after: d}
+	}
+	return err
+}
+
+// parseRetryAfter reads delay-seconds or an HTTP date; 0 when absent or in the past.
+func parseRetryAfter(v string, now time.Time) time.Duration {
+	v = strings.TrimSpace(v)
+	if n, err := strconv.Atoi(v); err == nil {
+		return time.Duration(max(0, min(n, 7*86400))) * time.Second
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		return max(0, min(t.Sub(now), 7*24*time.Hour))
+	}
+	return 0
+}
+
 type TrafficItem struct {
 	Road  string    `json:"road"`
 	Dir   string    `json:"dir,omitempty"` // "richting Gorinchem"
@@ -2635,8 +2702,11 @@ func buildTraffic(recs []ndwRecord, t *vildTable, now time.Time) TrafficData {
 			it.Since = since.UTC()
 			d.JamCount++
 			d.TotalDelay += it.Delay
-			if it.Road == "" { // counted, but a jam without a location is not worth listing
-				continue
+			if it.Road == "" {
+				if t == nil { // no road names at all (NDW unreachable): list it without a place
+					d.Jams = append(d.Jams, it)
+				}
+				continue // with a table, a jam without a known location is not worth listing
 			}
 			k := it.Road + "|" + it.Dir + "|" + it.From + "|" + it.To
 			if i, dup := best[k]; dup {
@@ -2651,7 +2721,7 @@ func buildTraffic(recs []ndwRecord, t *vildTable, now time.Time) TrafficData {
 			it := describe(rec, t)
 			it.Kind, it.Since = "Ongeval", since.UTC()
 			d.AccidentCount++
-			if it.Road != "" {
+			if it.Road != "" || t == nil {
 				d.Accidents = append(d.Accidents, it)
 			}
 		case "RoadOrCarriagewayOrLaneManagement":
@@ -2681,7 +2751,7 @@ const rangeBlock = 256 << 10
 func newRangeReader(ctx context.Context, f *Fetcher, url string) (*rangeReaderAt, error) {
 	resp, err := f.Do(ctx, FetchReq{URL: url, Header: map[string]string{"Range": "bytes=0-0", "Accept-Encoding": "identity"}})
 	if err != nil {
-		return nil, err
+		return nil, withRetryAfter(resp, err, time.Now())
 	}
 	_, total, ok := strings.Cut(resp.Header.Get("Content-Range"), "/")
 	size, err := strconv.ParseInt(total, 10, 64)
@@ -2701,18 +2771,25 @@ func (r *rangeReaderAt) ReadAt(p []byte, off int64) (int, error) {
 		bi := pos / rangeBlock
 		blk, ok := r.cache[bi]
 		if !ok {
+			if len(r.cache) > 64 { // a VILD table needs ~5 blocks; refuse to buffer a whole large file
+				return n, errors.New("zip read too large")
+			}
+			if vildGap > 0 {
+				select {
+				case <-r.ctx.Done():
+					return n, r.ctx.Err()
+				case <-time.After(vildGap):
+				}
+			}
 			start := bi * rangeBlock
 			end := min(start+rangeBlock, r.size) - 1
 			resp, err := r.f.Do(r.ctx, FetchReq{URL: r.url, Header: map[string]string{
 				"Range": fmt.Sprintf("bytes=%d-%d", start, end), "Accept-Encoding": "identity"}})
 			if err != nil {
-				return n, err
+				return n, withRetryAfter(resp, err, time.Now())
 			}
 			if resp.Status != http.StatusPartialContent || int64(len(resp.Body)) != end-start+1 {
 				return n, errors.New("range request not honoured")
-			}
-			if len(r.cache) > 64 { // a VILD table needs ~5 blocks; refuse to buffer a whole large file
-				return n, errors.New("zip read too large")
 			}
 			blk = resp.Body
 			r.cache[bi] = blk
@@ -2751,9 +2828,68 @@ func (a *App) loadVILD(ctx context.Context, version string) (*vildTable, error) 
 			return nil, err
 		}
 		slog.Info("vild location table loaded", "version", version, "locations", len(locs), "range_requests", len(ra.cache)+1)
+		a.saveVILD(version, b)
 		return &vildTable{version: version, locs: locs, at: time.Now()}, nil
 	}
 	return nil, errors.New("vild: no location table (.dbf) in zip")
+}
+
+var vildVersionRe = regexp.MustCompile(`^[0-9]{1,3}\.[0-9]{1,3}\.[A-Za-z0-9]{1,3}$`)
+
+// vildPath is where the table is kept between restarts: next to the icon cache
+// (ndw-vild-<version>.dbf, ~0.5 MB, written when NDW publishes a new version). "" = not kept.
+func (a *App) vildPath(version string) string {
+	p := a.iconsPath()
+	if p == "" || !vildVersionRe.MatchString(version) {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(p), "ndw-vild-"+version+".dbf")
+}
+
+func (a *App) saveVILD(version string, b []byte) {
+	path := a.vildPath(version)
+	if path == "" {
+		return
+	}
+	tmp := path + ".tmp"
+	err := os.WriteFile(tmp, b, 0o600)
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		slog.Warn("vild table not saved", "path", path, "err", err)
+		os.Remove(tmp)
+		return
+	}
+	old, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "ndw-vild-*.dbf"))
+	for _, o := range old {
+		if o != path {
+			os.Remove(o)
+		}
+	}
+}
+
+// vildFromDisk reads a table saved by saveVILD; nil when there is none (or it is unreadable).
+func (a *App) vildFromDisk(version string) *vildTable {
+	path := a.vildPath(version)
+	if path == "" {
+		return nil
+	}
+	fi, err := os.Stat(path)
+	if err != nil || fi.Size() > 20<<20 {
+		return nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	locs, err := parseVILD(b)
+	if err != nil || len(locs) == 0 {
+		slog.Warn("vild table on disk unreadable", "path", path, "err", err)
+		return nil
+	}
+	slog.Info("vild location table read from disk", "version", version, "locations", len(locs))
+	return &vildTable{version: version, locs: locs, at: fi.ModTime()}
 }
 
 // parseVILD reads the dBASE III table (Latin-1) with the location codes we need.
@@ -2859,10 +2995,25 @@ func (a *App) runTraffic(ctx context.Context) error {
 				}
 			}
 			t := a.vild.Load()
-			if version != "" && (t == nil || t.version != version || time.Since(t.at) > 7*24*time.Hour) {
+			now := time.Now()
+			if version != "" && (t == nil || t.version != version) {
+				a.vildBack.mu.Lock()
+				try := a.vildBack.diskTried != version
+				a.vildBack.diskTried = version
+				a.vildBack.mu.Unlock()
+				if try {
+					if dt := a.vildFromDisk(version); dt != nil {
+						a.vild.Store(dt)
+						t = dt
+					}
+				}
+			}
+			if version != "" && (t == nil || t.version != version || now.Sub(t.at) > 7*24*time.Hour) && a.vildBack.ready(now) {
 				if nt, lerr := a.loadVILD(ctx, version); lerr != nil {
-					slog.Warn("vild load failed, road names unavailable", "err", lerr)
+					wait := a.vildBack.failed(now, lerr)
+					slog.Warn("vild load failed", "version", version, "err", lerr, "have", t != nil, "retry_in", wait.String())
 				} else {
+					a.vildBack.reset()
 					a.vild.Store(nt)
 					t = nt
 				}

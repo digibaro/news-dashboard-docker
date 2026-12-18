@@ -110,10 +110,10 @@ func checkWritable(cfg *Config) {
 	}
 	switch {
 	case cfg.Cache.SnapshotPath != "":
-		slog.Info("disk writes: news snapshot every 30 min and on stop, push subscriptions and icons",
+		slog.Info("disk writes: news snapshot every 30 min and on stop, push subscriptions, icons and the NDW road-name table",
 			"snapshot", cfg.Cache.SnapshotPath, "snapshot_from", from("NDB_SNAPSHOT_PATH"), "icons", iconsPathFor(cfg))
 	case cfg.Cache.IconCachePath != "":
-		slog.Info("disk writes: only the site icons (no news snapshot)", "icons", cfg.Cache.IconCachePath, "icons_from", from("NDB_ICON_CACHE_PATH"))
+		slog.Info("disk writes: only the site icons and the NDW road-name table (no news snapshot)", "icons", cfg.Cache.IconCachePath, "icons_from", from("NDB_ICON_CACHE_PATH"))
 	}
 	for _, p := range []string{cfg.Cache.SnapshotPath, iconsPathFor(cfg)} {
 		if p == "" {

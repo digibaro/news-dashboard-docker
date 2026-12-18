@@ -1299,6 +1299,7 @@ type App struct {
 	images    *imageProxy
 	metrics   *httpMetrics
 	vild      atomic.Pointer[vildTable] // NDW location table for road names
+	vildBack  vildBackoff               // spaces out table loads after a failure
 	alarms    *ttlCache[[]Alarm]        // P2000 alerts per city slug
 	air       *ttlCache[[]AirComponent] // pollutant values per Luchtmeetnet station
 	pollen    *ttlCache[PollenData]     // pollen forecast per ~10 km cell

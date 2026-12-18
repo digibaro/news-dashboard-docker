@@ -33,6 +33,8 @@ cache:
                                   # when they change (about weekly); e.g. /var/lib/nieuwsdashboard/icons.json.
                                   # Empty with snapshot_path set: <snapshot_path>.icons.json
                                   # Docker: NDB_ICON_CACHE_PATH (e.g. /data/icons.json)
+                                  # With either path, the NDW road-name table for the Verkeer panel is kept
+                                  # next to it too (ndw-vild-<version>.dbf, written when NDW publishes a new one).
 
 features:
   allow_custom_feeds: false

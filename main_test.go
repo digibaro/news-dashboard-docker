@@ -20,6 +20,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -1472,6 +1473,8 @@ const ndwFixture = `<?xml version="1.0"?>
 </situation></payloadPublication></d2LogicalModel>`
 
 func TestTrafficNDWAndVILD(t *testing.T) {
+	defer func(g time.Duration) { vildGap = g }(vildGap)
+	vildGap = 0
 	dbf := buildDBF([][]string{
 		{"8316", "Afrit", "A27", "Werkendam", "", "23", "3170"},
 		{"8315", "Afrit", "A27", "Hank", "", "22", "3170"},
@@ -1490,10 +1493,16 @@ func TestTrafficNDWAndVILD(t *testing.T) {
 	}
 	zw.Close()
 	var ranges, served int
+	limited := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/VILD6.13.A.zip":
 			ranges++
+			if limited {
+				w.Header().Set("Retry-After", "7200")
+				http.Error(w, "slow down", http.StatusTooManyRequests)
+				return
+			}
 			cw := &countingWriter{ResponseWriter: w}
 			http.ServeContent(cw, r, "vild.zip", time.Time{}, bytes.NewReader(zbuf.Bytes())) // honours Range
 			served += cw.n
@@ -1540,6 +1549,74 @@ func TestTrafficNDWAndVILD(t *testing.T) {
 	}
 	if acc := d.Accidents[0]; acc.Road != "A27" || acc.To != "Werkendam" || acc.Kind != "Ongeval" {
 		t.Errorf("accident: %+v", acc)
+	}
+
+	// 1.41.2: NDW answers 429 to repeated loads. Back off (Retry-After here), list the jams
+	// without names meanwhile, keep the table on disk and read it from there after a restart.
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "ndw-vild-6.12.A.dbf"), dbf, 0o600) // an older version, to be cleaned up
+	newApp := func() *App {
+		b := newTestApp(t, validConfig+"\ntraffic: { url: \""+srv.URL+"/actueel_beeld.xml.gz\", vild_base: \""+srv.URL+"/\" }\n")
+		b.cfg.Cache.IconCachePath = filepath.Join(dir, "icons.json")
+		return b
+	}
+	b := newApp()
+	limited, ranges = true, 0
+	if err := b.runTraffic(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	d = b.threats.get("ndw:traffic").Data.(TrafficData)
+	if d.Table != "" || d.JamCount != 2 || len(d.Jams) != 2 || d.Jams[0].Road != "" || d.Jams[0].Delay != 1500 || len(d.Accidents) != 2 {
+		t.Errorf("without names the jams and accidents are still listed: %+v", d)
+	}
+	if ranges != 1 || b.vildBack.wait != 2*time.Hour {
+		t.Errorf("429 with Retry-After 7200: %d requests, wait %v", ranges, b.vildBack.wait)
+	}
+	b.runTraffic(context.Background())
+	if ranges != 1 {
+		t.Errorf("no new load while backing off: %d requests", ranges)
+	}
+	limited = false
+	b.vildBack.next = time.Time{} // the wait is over
+	b.runTraffic(context.Background())
+	d = b.threats.get("ndw:traffic").Data.(TrafficData)
+	if d.Table != "6.13.A" || b.vildBack.wait != 0 {
+		t.Errorf("loaded after the wait: table %q, wait %v", d.Table, b.vildBack.wait)
+	}
+	if got, _ := filepath.Glob(filepath.Join(dir, "ndw-vild-*")); len(got) != 1 || filepath.Base(got[0]) != "ndw-vild-6.13.A.dbf" {
+		t.Errorf("on disk: %v", got)
+	}
+	c := newApp() // a restart, NDW still refusing: the table comes from disk
+	limited, ranges = true, 0
+	c.runTraffic(context.Background())
+	d = c.threats.get("ndw:traffic").Data.(TrafficData)
+	if d.Table != "6.13.A" || ranges != 0 || len(d.Jams) != 2 || d.Jams[1].To != "Werkendam" {
+		t.Errorf("after a restart: table %q, %d requests, jams %+v", d.Table, ranges, d.Jams)
+	}
+	if c.vildPath("../x.y.z") != "" || c.vildPath("6.13.A/..") != "" {
+		t.Error("the version from the feed must not choose the file name")
+	}
+}
+
+func TestVILDBackoff(t *testing.T) {
+	var b vildBackoff
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	var waits []time.Duration
+	for range 7 {
+		waits = append(waits, b.failed(now, errors.New("HTTP 429")))
+	}
+	if fmt.Sprint(waits) != "[1h0m0s 2h0m0s 4h0m0s 8h0m0s 16h0m0s 24h0m0s 24h0m0s]" || b.ready(now.Add(23*time.Hour)) || !b.ready(now.Add(24*time.Hour)) {
+		t.Errorf("waits %v", waits)
+	}
+	b.reset()
+	if w := b.failed(now, &retryAfterError{err: errors.New("HTTP 503"), after: 3 * time.Hour}); w != 3*time.Hour {
+		t.Errorf("Retry-After above the backoff: %v", w)
+	}
+	for v, want := range map[string]time.Duration{"120": 2 * time.Minute, "": 0, "soon": 0, "-5": 0,
+		now.Add(90 * time.Minute).Format(http.TimeFormat): 90 * time.Minute, now.Add(-time.Hour).Format(http.TimeFormat): 0} {
+		if got := parseRetryAfter(v, now); got != want {
+			t.Errorf("Retry-After %q: %v, want %v", v, got, want)
+		}
 	}
 }
 
